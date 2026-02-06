@@ -1,0 +1,16 @@
+{
+  "name": "agendamento-dux",
+  "version": "0.1.0",
+  "description": "Agendamento Dux - agendamento gratuito individual e em grupo",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "dayjs": "^1.11.13",
+    "express": "^4.21.2",
+    "uuid": "^11.1.0"
+  }
+}

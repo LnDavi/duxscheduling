@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agendamento Dux — Crie seu link gratuito</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Agendamento Dux</h1>
+      <p>Crie links públicos para agendamentos individuais ou em grupo, sem custo e sem paywall.</p>
+
+      <div class="stepper">
+        <div class="step active">1. Configurar</div>
+        <div class="step">2. Compartilhar</div>
+      </div>
+
+      <form id="create-form" class="grid">
+        <div>
+          <label>Seu nome (host)</label>
+          <input name="hostName" required />
+        </div>
+        <div>
+          <label>E-mail do host (opcional)</label>
+          <input name="hostEmail" type="email" />
+        </div>
+        <div>
+          <label>Nome do evento</label>
+          <input name="title" required placeholder="Mentoria semanal" />
+        </div>
+        <div>
+          <label>Slug público</label>
+          <input name="slug" required placeholder="joao-mentoria" />
+          <p class="hint">Preview: <span id="slug-preview">/agendar/joao-mentoria</span></p>
+        </div>
+
+        <div style="grid-column: 1 / -1;">
+          <label>Descrição</label>
+          <textarea name="description" placeholder="Explique o objetivo do agendamento"></textarea>
+        </div>
+
+        <div style="grid-column: 1 / -1;">
+          <label>Dias disponíveis</label>
+          <div class="days" id="days"></div>
+        </div>
+
+        <div>
+          <label>Início</label>
+          <input name="startTime" type="time" value="09:00" required />
+        </div>
+        <div>
+          <label>Fim</label>
+          <input name="endTime" type="time" value="18:00" required />
+        </div>
+        <div>
+          <label>Duração do slot (min)</label>
+          <select name="durationMinutes">
+            <option value="15">15</option>
+            <option value="30" selected>30</option>
+            <option value="60">60</option>
+          </select>
+        </div>
+        <div>
+          <label>Expiração do link (opcional)</label>
+          <input name="expiresAt" type="date" />
+        </div>
+        <div>
+          <label>Modo de agendamento</label>
+          <select name="mode" id="mode">
+            <option value="individual">🧍 Individual</option>
+            <option value="group">👥 Grupo</option>
+          </select>
+        </div>
+        <div>
+          <label>Capacidade do grupo</label>
+          <input name="capacity" id="capacity" type="number" min="2" max="200" value="10" disabled />
+        </div>
+        <div style="grid-column: 1 / -1;" class="inline">
+          <button type="submit" id="submit-btn">Gerar link de agendamento</button>
+          <span id="creating" class="tag hidden">Criando agenda...</span>
+        </div>
+      </form>
+
+      <div id="result-box" class="result-box hidden">
+        <p id="result" class="success"></p>
+        <div class="inline">
+          <button id="copy-btn" class="secondary" type="button">Copiar link</button>
+          <a id="open-link" target="_blank">Abrir página pública</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const daysContainer = document.getElementById("days");
+    weekdays.forEach((label, i) => {
+      const wrap = document.createElement("label");
+      const checked = i > 0 && i < 6 ? "checked" : "";
+      wrap.innerHTML = `<input type="checkbox" name="daysOfWeek" value="${i}" ${checked}/> ${label}`;
+      daysContainer.appendChild(wrap);
+    });
+
+    const slugInput = document.querySelector('input[name="slug"]');
+    const slugPreview = document.getElementById('slug-preview');
+    const modeField = document.getElementById("mode");
+    const capacityField = document.getElementById("capacity");
+    const resultBox = document.getElementById('result-box');
+    const copyBtn = document.getElementById('copy-btn');
+    const openLink = document.getElementById('open-link');
+    const creating = document.getElementById('creating');
+
+    function normalizeSlug(value) {
+      return value
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)+/g, '');
+    }
+
+    slugInput.addEventListener('input', () => {
+      const clean = normalizeSlug(slugInput.value || 'joao-mentoria');
+      slugPreview.textContent = `/agendar/${clean || 'joao-mentoria'}`;
+    });
+
+    modeField.addEventListener("change", () => {
+      capacityField.disabled = modeField.value !== "group";
+    });
+
+    let generatedUrl = '';
+
+    copyBtn.addEventListener('click', async () => {
+      if (!generatedUrl) return;
+      await navigator.clipboard.writeText(generatedUrl);
+      copyBtn.textContent = 'Copiado!';
+      setTimeout(() => (copyBtn.textContent = 'Copiar link'), 1200);
+    });
+
+    document.getElementById("create-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      creating.classList.remove('hidden');
+
+      const form = new FormData(e.target);
+      const daysOfWeek = form.getAll("daysOfWeek").map(Number);
+      const body = Object.fromEntries(form.entries());
+      body.daysOfWeek = daysOfWeek;
+
+      const res = await fetch("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      const result = document.getElementById("result");
+      creating.classList.add('hidden');
+
+      if (!res.ok) {
+        result.textContent = data.message || "Erro ao criar agenda.";
+        result.className = "";
+        resultBox.classList.remove('hidden');
+        return;
+      }
+
+      generatedUrl = `${location.origin}${data.publicUrl}`;
+      result.textContent = `✅ Link criado com sucesso: ${generatedUrl}`;
+      result.className = "success";
+      openLink.href = data.publicUrl;
+      openLink.textContent = 'Abrir página pública';
+      resultBox.classList.remove('hidden');
+      document.querySelectorAll('.step').forEach((el, idx) => el.classList.toggle('active', idx === 1));
+    });
+  </script>
+</body>
+</html>
