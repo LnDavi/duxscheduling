@@ -1,4 +1,10 @@
 {
   "schedules": [],
-  "bookings": []
+  "bookings": [],
+  "settings": {
+    "primaryColor": "#1d4ed8",
+    "timezone": "America/Sao_Paulo",
+    "language": "pt-BR",
+    "productName": "Agendamento Dux"
+  }
 }

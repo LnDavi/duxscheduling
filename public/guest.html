@@ -7,150 +7,114 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <div class="container grid" style="align-items:start;">
-    <div class="card">
-      <h2 id="title">Carregando…</h2>
+  <div class="public-shell container">
+    <div class="card public-header">
+      <h1 id="title">Carregando agenda...</h1>
       <p id="desc"></p>
-      <p class="tag" id="meta"></p>
-
-      <div class="inline" style="justify-content:space-between;">
-        <h3>Horários disponíveis</h3>
-        <button id="reload-btn" class="secondary" type="button">Atualizar</button>
-      </div>
-
-      <label>Filtrar por data</label>
-      <input id="date-filter" type="date" />
-
-      <div id="slots" class="slot-list"></div>
+      <div class="meta-grid" id="meta"></div>
     </div>
 
-    <div class="card sticky">
-      <h3>Confirmar presença</h3>
-      <p class="tag" id="selected">Selecione um horário primeiro.</p>
-      <form id="booking-form">
-        <label>Nome</label>
-        <input name="name" required />
-        <label>E-mail</label>
-        <input name="email" type="email" required />
-        <label>Observação (opcional)</label>
-        <textarea name="note"></textarea>
-        <button type="submit">Reservar horário</button>
-      </form>
-      <p id="booking-result"></p>
+    <div class="grid">
+      <section class="card">
+        <h3>1. Escolha uma data</h3>
+        <div id="date-pills" class="date-pills"></div>
+        <h3>2. Escolha um horário</h3>
+        <div id="slots" class="slot-list"></div>
+      </section>
+
+      <section class="card sticky">
+        <h3>3. Confirmar em 2 cliques</h3>
+        <p class="tag" id="selected">Selecione data e horário.</p>
+        <form id="booking-form">
+          <label>Nome</label><input name="name" required />
+          <label>E-mail</label><input name="email" type="email" required />
+          <label>Observação (opcional)</label><textarea name="note"></textarea>
+          <label><input name="reminder" type="checkbox" /> Enviar lembrete antes do evento</label>
+          <button type="submit">Confirmar agendamento</button>
+        </form>
+        <p id="booking-result"></p>
+      </section>
     </div>
   </div>
 
   <script>
     const slug = location.pathname.split('/').pop();
-    const slotsWrap = document.getElementById('slots');
-    const dateFilter = document.getElementById('date-filter');
+    let selectedDate = null;
     let selectedSlot = null;
     let cache = null;
 
-    function fmt(dateIso) {
-      return new Date(dateIso).toLocaleString('pt-BR', {
-        weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-      });
-    }
+    function fmtDate(d) { return new Date(d).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' }); }
+    function fmtTime(d) { return new Date(d).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }); }
+    function dayKey(d) { return new Date(d).toISOString().slice(0,10); }
 
-    function dayKey(dateIso) {
-      return new Date(dateIso).toISOString().slice(0, 10);
+    function renderDates(data) {
+      const wrap = document.getElementById('date-pills');
+      const uniqueDates = [...new Set(data.slots.filter(s => s.available).map(s => dayKey(s.start)))];
+      if (!selectedDate) selectedDate = uniqueDates[0] || null;
+      wrap.innerHTML = uniqueDates.map(d => `<button type="button" class="pill ${selectedDate===d?'active':''}" data-date="${d}">${fmtDate(d)}</button>`).join('');
+      wrap.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => { selectedDate = btn.dataset.date; renderDates(data); renderSlots(data); }));
     }
 
     function renderSlots(data) {
-      const activeDate = dateFilter.value;
-      slotsWrap.innerHTML = '';
-
-      const filtered = data.slots
-        .filter((slot) => !activeDate || dayKey(slot.start) === activeDate)
-        .slice(0, 120);
-
-      filtered.forEach((slot) => {
-        const div = document.createElement('div');
-        div.className = `slot ${selectedSlot === slot.start ? 'slot-selected' : ''}`;
-        const counter = data.schedule.mode === 'group'
-          ? `<div class="tag">${slot.bookedCount}/${data.schedule.capacity} vagas preenchidas</div>`
-          : `<div class="tag">${slot.available ? 'Disponível' : 'Reservado'}</div>`;
-
-        div.innerHTML = `<strong>${fmt(slot.start)}</strong>${counter}`;
+      const wrap = document.getElementById('slots');
+      const slots = data.slots.filter(s => dayKey(s.start) === selectedDate);
+      wrap.innerHTML = '';
+      slots.forEach(slot => {
+        const el = document.createElement('div');
+        el.className = `slot ${selectedSlot===slot.start?'slot-selected':''}`;
+        const status = data.schedule.mode === 'group'
+          ? `${slot.bookedCount}/${data.schedule.capacity} vagas`
+          : (slot.available ? 'Disponível' : 'Indisponível');
+        el.innerHTML = `<strong>${fmtTime(slot.start)}</strong><div class="tag">${status}</div>`;
         const btn = document.createElement('button');
-        btn.textContent = slot.available ? 'Selecionar' : 'Indisponível';
+        btn.textContent = slot.available ? 'Selecionar' : (slot.status === 'full' ? 'Agenda cheia' : 'Indisponível');
         btn.disabled = !slot.available;
         btn.addEventListener('click', () => {
           selectedSlot = slot.start;
-          document.getElementById('selected').textContent = `Horário selecionado: ${fmt(slot.start)}`;
+          document.getElementById('selected').textContent = `Selecionado: ${fmtDate(slot.start)} às ${fmtTime(slot.start)}`;
           renderSlots(data);
         });
-        div.appendChild(btn);
-        slotsWrap.appendChild(div);
+        el.appendChild(btn);
+        wrap.appendChild(el);
       });
-
-      if (!filtered.length) {
-        slotsWrap.innerHTML = '<p class="tag">Nenhum horário para o filtro selecionado.</p>';
-      }
+      if (!slots.length) wrap.innerHTML = '<p class="tag">Sem horários disponíveis nesta data.</p>';
     }
 
-    async function loadSchedule() {
-      slotsWrap.innerHTML = '<p class="tag">Carregando horários...</p>';
+    async function load() {
+      document.getElementById('slots').innerHTML = '<p class="tag">Carregando horários...</p>';
       const res = await fetch(`/api/schedules/${slug}`);
       const data = await res.json();
       if (!res.ok) {
         document.getElementById('title').textContent = data.message || 'Agenda indisponível';
-        slotsWrap.innerHTML = '';
         return;
       }
-
       cache = data;
       document.getElementById('title').textContent = data.schedule.title;
-      document.getElementById('desc').textContent = data.schedule.description || 'Sem descrição';
-      document.getElementById('meta').textContent =
-        data.schedule.mode === 'group'
-          ? `Modo grupo • limite ${data.schedule.capacity} por horário`
-          : 'Modo individual • 1 pessoa por horário';
-
+      document.getElementById('desc').textContent = data.schedule.description || 'Selecione o melhor horário para você.';
+      document.getElementById('meta').innerHTML = `<div><strong>Host</strong><p>${data.schedule.hostName}</p></div><div><strong>Tipo</strong><p>${data.schedule.mode === 'group' ? 'Grupo' : 'Individual'}</p></div><div><strong>Duração</strong><p>${data.schedule.durationMinutes} min</p></div>`;
+      renderDates(data);
       renderSlots(data);
     }
-
-    dateFilter.addEventListener('change', () => {
-      if (cache) renderSlots(cache);
-    });
-
-    document.getElementById('reload-btn').addEventListener('click', loadSchedule);
 
     document.getElementById('booking-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const result = document.getElementById('booking-result');
-      if (!selectedSlot) {
-        result.textContent = 'Escolha um horário antes de confirmar.';
-        return;
-      }
-
+      if (!selectedSlot) { result.textContent = 'Escolha um horário para continuar.'; return; }
       const form = new FormData(e.target);
       const body = Object.fromEntries(form.entries());
+      body.reminder = form.get('reminder') === 'on';
       body.slotStart = selectedSlot;
-
-      const res = await fetch(`/api/schedules/${slug}/book`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const res = await fetch(`/api/schedules/${slug}/book`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
       const data = await res.json();
-
-      if (!res.ok) {
-        result.textContent = data.message || 'Falha ao reservar.';
-        result.className = '';
-        return;
-      }
-
-      result.innerHTML = `✅ ${data.message} <a href="${data.icsUrl}">Baixar convite (.ics)</a>`;
-      result.className = 'success';
+      if (!res.ok) { result.textContent = data.message || 'Não foi possível confirmar.'; result.className=''; return; }
+      result.innerHTML = `✅ ${data.message} <a href="${data.icsUrl}">Adicionar ao calendário (.ics)</a>`;
+      result.className='success';
       e.target.reset();
       selectedSlot = null;
-      document.getElementById('selected').textContent = 'Selecione um horário primeiro.';
-      loadSchedule();
+      await load();
     });
 
-    loadSchedule();
+    load();
   </script>
 </body>
 </html>

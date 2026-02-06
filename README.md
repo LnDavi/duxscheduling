@@ -1,23 +1,27 @@
 # Agendamento Dux
 
-Aplicativo web gratuito para criar links públicos de agendamento individual ou em grupo, com interfaces interativas para host e convidados.
+Aplicativo web gratuito de agendamento com experiência SaaS moderna para criação e compartilhamento de links públicos (individual e grupo), direto no navegador.
 
-## Funcionalidades
+## O que já está implementado
 
-- Criação de link público único (`/agendar/:slug`)
-- Configuração de disponibilidade por dia da semana, horário e duração do slot
-- Data de expiração opcional
-- Modo **individual** (1 reserva por horário)
-- Modo **grupo** com limite de participantes e contador de vagas
-- Página pública para convidados sem login
-- Confirmação da reserva e download de convite `.ics`
-- Privacidade: convidados não veem dados de outros participantes
+- Dashboard com navegação (Dashboard, Agendas, Configurações)
+- Wizard passo a passo para criação de agenda
+- Preview em tempo real do link público
+- Múltiplas agendas por host
+- Duplicar agenda
+- Ativar/Desativar agenda
+- Página pública focada na ação de reservar
+- Seleção de data com destaque visual e horários dinâmicos
+- Modo individual e modo grupo com contador de vagas
+- Lista interna de participantes por agenda (somente painel host)
+- Configurações de branding leve (nome/cor), timezone e idioma
+- Confirmação de reserva com arquivo `.ics`
 
 ## Stack
 
 - Node.js + Express
-- Frontend HTML/CSS/JS (rodando direto no navegador)
-- Banco simples em JSON local (`data/db.json`) para facilitar evolução open-source
+- Frontend em HTML/CSS/JS (responsivo e mobile first)
+- Persistência local em JSON (`data/db.json`)
 
 ## Rodar localmente
 
