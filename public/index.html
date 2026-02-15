@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Agendamento Dux — Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <h2 id="brand-name">Agendamento Dux</h2>
+      <button class="nav-btn active" data-view="dashboard">Dashboard</button>
+      <button class="nav-btn" data-view="agendas">Agendas</button>
+      <button class="nav-btn" data-view="config">Configurações</button>
+    </aside>
+
+    <main class="content">
+      <header class="content-header">
+        <h1 id="page-title">Dashboard</h1>
+        <button id="open-wizard">+ Criar agenda</button>
+      </header>
+
+      <section id="dashboard-view" class="card view active">
+        <div class="kpis" id="kpis"></div>
+        <p class="tag">Visão rápida das suas agendas ativas e reservas.</p>
+      </section>
+
+      <section id="agendas-view" class="card view">
+        <h3>Minhas agendas</h3>
+        <div id="agenda-list"></div>
+      </section>
+
+      <section id="config-view" class="card view">
+        <h3>Configurações</h3>
+        <form id="settings-form" class="grid">
+          <div>
+            <label>Nome do produto</label>
+            <input name="productName" />
+          </div>
+          <div>
+            <label>Cor primária</label>
+            <input name="primaryColor" type="color" />
+          </div>
+          <div>
+            <label>Timezone</label>
+            <input name="timezone" placeholder="America/Sao_Paulo" />
+          </div>
+          <div>
+            <label>Idioma</label>
+            <select name="language"><option>pt-BR</option><option>en-US</option></select>
+          </div>
+          <div style="grid-column: 1 / -1;"><button type="submit">Salvar configurações</button></div>
+        </form>
+        <p id="settings-msg"></p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="wizard" class="wizard">
+    <form id="create-form" method="dialog">
+      <h3>Criar nova agenda</h3>
+      <div class="stepper" id="wizard-steps">
+        <div class="step active">1. Básico</div><div class="step">2. Tipo</div><div class="step">3. Disponibilidade</div><div class="step">4. Revisão</div>
+      </div>
+
+      <div class="wizard-step active" data-step="1">
+        <label>Nome do host</label><input name="hostName" required />
+        <label>E-mail do host</label><input name="hostEmail" type="email" />
+        <label>Título da agenda</label><input name="title" required />
+        <label>Descrição</label><textarea name="description"></textarea>
+      </div>
+
+      <div class="wizard-step" data-step="2">
+        <label>Tipo de evento</label>
+        <select name="mode" id="mode"><option value="individual">Individual</option><option value="group">Grupo</option></select>
+        <label>Capacidade por horário</label><input name="capacity" id="capacity" type="number" value="10" min="2" />
+        <label>Link público</label><input name="slug" id="slug" placeholder="reuniao-equipe" required />
+        <p class="hint">Preview: <span id="slug-preview">/agendar/reuniao-equipe</span></p>
+      </div>
+
+      <div class="wizard-step" data-step="3">
+        <label>Dias disponíveis</label><div class="days" id="days"></div>
+        <label>Início</label><input name="startTime" type="time" value="09:00" required />
+        <label>Fim</label><input name="endTime" type="time" value="18:00" required />
+        <label>Duração (min)</label><select name="durationMinutes"><option>15</option><option selected>30</option><option>60</option></select>
+        <label>Expiração (opcional)</label><input name="expiresAt" type="date" />
+      </div>
+
+      <div class="wizard-step" data-step="4">
+        <div class="result-box"><p id="review"></p></div>
+        <p class="tag">Confirme os dados e clique em criar.</p>
+      </div>
+
+      <div class="wizard-actions">
+        <button type="button" class="secondary" id="prev-step">Voltar</button>
+        <button type="button" class="secondary" id="next-step">Próximo</button>
+        <button type="submit" id="submit-create" class="hidden">Criar agenda</button>
+        <button type="button" class="secondary" id="close-wizard">Fechar</button>
+      </div>
+      <p id="create-msg"></p>
+    </form>
+  </dialog>
+
+  <script>
+    const views = { dashboard: 'dashboard-view', agendas: 'agendas-view', config: 'config-view' };
+    document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(views[btn.dataset.view]).classList.add('active');
+      document.getElementById('page-title').textContent = btn.textContent;
+      if (btn.dataset.view === 'agendas') loadSchedules();
+      if (btn.dataset.view === 'dashboard') loadDashboard();
+      if (btn.dataset.view === 'config') loadSettings();
+    }));
+
+    const weekdays = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    weekdays.forEach((label, i) => {
+      const el = document.createElement('label');
+      const checked = i > 0 && i < 6 ? 'checked' : '';
+      el.innerHTML = `<input type="checkbox" name="daysOfWeek" value="${i}" ${checked}/> ${label}`;
+      document.getElementById('days').appendChild(el);
+    });
+
+    const wizard = document.getElementById('wizard');
+    const steps = [...document.querySelectorAll('.wizard-step')];
+    const stepPills = [...document.querySelectorAll('#wizard-steps .step')];
+    let step = 1;
+    function syncSteps() {
+      steps.forEach((el, i) => el.classList.toggle('active', i + 1 === step));
+      stepPills.forEach((el, i) => el.classList.toggle('active', i + 1 <= step));
+      document.getElementById('prev-step').disabled = step === 1;
+      document.getElementById('next-step').classList.toggle('hidden', step === 4);
+      document.getElementById('submit-create').classList.toggle('hidden', step !== 4);
+      if (step === 4) {
+        const f = new FormData(document.getElementById('create-form'));
+        document.getElementById('review').textContent = `${f.get('title')} • ${f.get('mode')} • ${f.get('startTime')}-${f.get('endTime')} • ${location.origin}/agendar/${normalizeSlug(f.get('slug'))}`;
+      }
+    }
+    document.getElementById('open-wizard').onclick = () => { step = 1; syncSteps(); wizard.showModal(); };
+    document.getElementById('close-wizard').onclick = () => wizard.close();
+    document.getElementById('next-step').onclick = () => { if (step < 4) step++; syncSteps(); };
+    document.getElementById('prev-step').onclick = () => { if (step > 1) step--; syncSteps(); };
+
+    function normalizeSlug(value) {
+      return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    }
+    document.getElementById('slug').addEventListener('input', (e) => {
+      document.getElementById('slug-preview').textContent = `/agendar/${normalizeSlug(e.target.value || 'reuniao-equipe')}`;
+    });
+    document.getElementById('mode').addEventListener('change', (e) => document.getElementById('capacity').disabled = e.target.value !== 'group');
+
+    async function loadSchedules() {
+      const res = await fetch('/api/schedules');
+      const data = await res.json();
+      const list = document.getElementById('agenda-list');
+      list.innerHTML = '';
+      data.schedules.forEach(s => {
+        const el = document.createElement('div');
+        el.className = 'agenda-item';
+        el.innerHTML = `<strong>${s.title}</strong><div class="tag">${s.mode} • ${s.totalBookings} reservas</div><div class="inline"><a href="${s.publicUrl}" target="_blank">Ver link</a><button data-id="${s.id}" data-action="copy" class="secondary">Copiar</button><button data-id="${s.id}" data-action="dup" class="secondary">Duplicar</button><button data-id="${s.id}" data-action="toggle" class="secondary">${s.active ? 'Desativar' : 'Ativar'}</button><button data-id="${s.id}" data-action="parts" class="secondary">Participantes</button></div><div class="participants hidden" id="p-${s.id}"></div>`;
+        list.appendChild(el);
+      });
+      if (!data.schedules.length) list.innerHTML = '<p class="tag">Nenhuma agenda criada ainda.</p>';
+
+      list.querySelectorAll('button').forEach(btn => btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const sched = data.schedules.find(x => x.id === id);
+        if (action === 'copy') { await navigator.clipboard.writeText(location.origin + sched.publicUrl); btn.textContent = 'Copiado!'; setTimeout(()=>btn.textContent='Copiar',1000); }
+        if (action === 'dup') { await fetch(`/api/schedules/${id}/duplicate`, { method: 'POST' }); loadSchedules(); loadDashboard(); }
+        if (action === 'toggle') { await fetch(`/api/schedules/${id}`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ active: !sched.active }) }); loadSchedules(); loadDashboard(); }
+        if (action === 'parts') {
+          const wrap = document.getElementById(`p-${id}`);
+          if (!wrap.classList.contains('hidden')) { wrap.classList.add('hidden'); return; }
+          const resP = await fetch(`/api/schedules/${id}/bookings`); const d = await resP.json();
+          wrap.innerHTML = d.participants.length ? d.participants.map(p => `<div class="tag">${new Date(p.slotStart).toLocaleString('pt-BR')} • ${p.name} (${p.email})</div>`).join('') : '<div class="tag">Sem participantes.</div>';
+          wrap.classList.remove('hidden');
+        }
+      }));
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/schedules');
+      const data = await res.json();
+      const total = data.schedules.length;
+      const active = data.schedules.filter(s=>s.active).length;
+      const bookings = data.schedules.reduce((acc,s)=>acc+s.totalBookings,0);
+      document.getElementById('kpis').innerHTML = `<div class="kpi"><span>Total de agendas</span><strong>${total}</strong></div><div class="kpi"><span>Agendas ativas</span><strong>${active}</strong></div><div class="kpi"><span>Total de reservas</span><strong>${bookings}</strong></div>`;
+    }
+
+    async function loadSettings() {
+      const res = await fetch('/api/settings');
+      const s = await res.json();
+      const form = document.getElementById('settings-form');
+      form.productName.value = s.productName;
+      form.primaryColor.value = s.primaryColor;
+      form.timezone.value = s.timezone;
+      form.language.value = s.language;
+      applyPrimary(s.primaryColor);
+      document.getElementById('brand-name').textContent = s.productName;
+    }
+
+    function applyPrimary(color) { document.documentElement.style.setProperty('--primary', color); }
+    document.getElementById('settings-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target).entries());
+      const res = await fetch('/api/settings', { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      const data = await res.json();
+      applyPrimary(data.primaryColor);
+      document.getElementById('brand-name').textContent = data.productName;
+      document.getElementById('settings-msg').textContent = 'Configurações salvas com sucesso.';
+    });
+
+    document.getElementById('create-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const body = Object.fromEntries(form.entries());
+      body.daysOfWeek = form.getAll('daysOfWeek').map(Number);
+      const res = await fetch('/api/schedules', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+      const data = await res.json();
+      const msg = document.getElementById('create-msg');
+      if (!res.ok) { msg.textContent = data.message || 'Erro ao criar agenda.'; return; }
+      msg.innerHTML = `Agenda criada! <a href="${data.publicUrl}" target="_blank">Abrir link público</a>`;
+      loadSchedules();
+      loadDashboard();
+    });
+
+    loadDashboard();
+    loadSettings();
+    syncSteps();
+  </script>
+</body>
+</html>

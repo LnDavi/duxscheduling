@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light;
+  --bg: #f3f5f8;
+  --card: #ffffff;
+  --text: #1f2937;
+  --muted: #667085;
+  --primary: #1d4ed8;
+  --border: #e5e7eb;
+  --success: #15803d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Inter, Roboto, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+.container { width: min(1120px, 94vw); margin: 24px auto; }
+.app-shell { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.sidebar { background: #fff; border-right: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+.nav-btn { text-align: left; border: 1px solid var(--border); background: #fff; color: var(--text); }
+.nav-btn.active { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+.content { padding: 24px; }
+.content-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 2px 6px rgba(16,24,40,.05); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.view { display: none; }
+.view.active { display: block; }
+label { font-size: .88rem; color: var(--muted); display: block; margin-bottom: 4px; }
+input, textarea, select, button { width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: .95rem; }
+button { background: var(--primary); color: #fff; border: none; cursor: pointer; font-weight: 600; }
+button.secondary { background: #111827; width: auto; }
+.tag { font-size: .82rem; color: var(--muted); }
+.success { color: var(--success); font-weight: 600; }
+.hidden { display: none !important; }
+.inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.days { display: flex; flex-wrap: wrap; gap: 8px; }
+.days label { border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px; margin: 0; color: var(--text); }
+.days input { width: auto; margin-right: 5px; }
+.stepper { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+.step { border: 1px solid var(--border); color: var(--muted); border-radius: 999px; padding: 6px 10px; font-size: .82rem; }
+.step.active { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+.wizard { border: none; border-radius: 14px; width: min(720px, 92vw); }
+.wizard::backdrop { background: rgba(15, 23, 42, .45); }
+.wizard-step { display: none; }
+.wizard-step.active { display: block; }
+.wizard-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.result-box { border: 1px dashed var(--border); border-radius: 10px; padding: 12px; background: #fafcff; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kpi { border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.kpi span { display:block; font-size:.82rem; color: var(--muted); }
+.agenda-item { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; }
+.participants { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.public-header h1 { margin: 0 0 8px; }
+.meta-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.meta-grid p { margin: 3px 0 0; }
+.slot-list { display:grid; grid-template-columns: repeat(auto-fit, minmax(170px,1fr)); gap: 10px; margin-top: 10px; }
+.slot { border:1px solid var(--border); border-radius: 10px; padding: 10px; }
+.slot-selected { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(29,78,216,.15); }
+.date-pills { display:flex; gap:8px; flex-wrap: wrap; margin-bottom: 10px; }
+.pill { width:auto; background:#fff; color: var(--text); border:1px solid var(--border); }
+.pill.active { border-color: var(--primary); color: var(--primary); background:#eff6ff; }
+.sticky { position: sticky; top: 20px; }
+@media (max-width: 920px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+  .grid, .meta-grid, .kpis { grid-template-columns: 1fr; }
+  .sticky { position: static; }
+}
